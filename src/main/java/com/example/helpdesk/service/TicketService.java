@@ -243,8 +243,7 @@ public class TicketService {
     public TicketComment editOwnComment(Long ticketId, Long commentId, String username, String content) {
         if (content == null || content.isBlank()) throw new IllegalArgumentException("Comment cannot be empty");
         if (content.length() > 5000) throw new IllegalArgumentException("Comment cannot exceed 5000 characters");
-        TicketComment comment = comments
-                .findByIdAndTicketIdAndAuthorUsername(commentId, ticketId, username)
+        TicketComment comment = comments.findByIdAndTicketIdAndAuthorUsername(commentId, ticketId, username)
                 .orElseThrow(() -> new ResourceNotFoundException("Comment not found"));
         if (!comment.editableBy(findUser(username))) {
             throw new AccessDeniedException("Comments can only be edited for 15 minutes after posting.");

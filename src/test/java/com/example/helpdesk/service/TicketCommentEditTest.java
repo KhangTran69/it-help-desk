@@ -70,8 +70,7 @@ class TicketCommentEditTest {
     void authorEditsOwnCommentWithinTheWindow() {
         User author = author();
         TicketComment stored = comment(author, LocalDateTime.now(ZoneOffset.UTC).minusMinutes(2));
-        when(comments.findByIdAndTicketIdAndAuthorUsername(9L, 5L, "alice"))
-                .thenReturn(Optional.of(stored));
+        when(comments.findByIdAndTicketIdAndAuthorUsername(9L, 5L, "alice")).thenReturn(Optional.of(stored));
         when(users.findByUsername("alice")).thenReturn(Optional.of(author));
         when(comments.save(any(TicketComment.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -85,19 +84,16 @@ class TicketCommentEditTest {
     void editsOutsideTheFifteenMinuteWindowAreRejected() {
         User author = author();
         TicketComment stored = comment(author, LocalDateTime.now(ZoneOffset.UTC).minusMinutes(20));
-        when(comments.findByIdAndTicketIdAndAuthorUsername(9L, 5L, "alice"))
-                .thenReturn(Optional.of(stored));
+        when(comments.findByIdAndTicketIdAndAuthorUsername(9L, 5L, "alice")).thenReturn(Optional.of(stored));
         when(users.findByUsername("alice")).thenReturn(Optional.of(author));
 
-        assertThrows(
-                AccessDeniedException.class, () -> service.editOwnComment(5L, 9L, "alice", "Too late"));
+        assertThrows(AccessDeniedException.class, () -> service.editOwnComment(5L, 9L, "alice", "Too late"));
         verify(comments, never()).save(any(TicketComment.class));
     }
 
     @Test
     void anotherAuthorsCommentIsNotFoundInsteadOfLeaked() {
-        when(comments.findByIdAndTicketIdAndAuthorUsername(9L, 5L, "mallory"))
-                .thenReturn(Optional.empty());
+        when(comments.findByIdAndTicketIdAndAuthorUsername(9L, 5L, "mallory")).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> service.editOwnComment(5L, 9L, "mallory", "Hijack"));
         verify(comments, never()).save(any(TicketComment.class));
@@ -106,9 +102,7 @@ class TicketCommentEditTest {
     @Test
     void blankOrOversizedEditsAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> service.editOwnComment(5L, 9L, "alice", "   "));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.editOwnComment(5L, 9L, "alice", "x".repeat(5001)));
+        assertThrows(IllegalArgumentException.class, () -> service.editOwnComment(5L, 9L, "alice", "x".repeat(5001)));
         verify(comments, never()).findByIdAndTicketIdAndAuthorUsername(any(), any(), any());
     }
 }

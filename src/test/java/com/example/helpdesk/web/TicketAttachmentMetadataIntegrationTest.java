@@ -104,8 +104,9 @@ class TicketAttachmentMetadataIntegrationTest {
                 .andExpect(content().string(containsString(reporterPath + downloadSuffix)))
                 .andExpect(content().string(containsString("earlier.pdf")));
 
-        assertThat(attachmentSelects.statements).hasSize(4).allSatisfy(sql -> assertThat(sql)
-                .doesNotContainPattern("\\.content\\b"));
+        assertThat(attachmentSelects.statements)
+                .hasSize(4)
+                .allSatisfy(sql -> assertThat(sql).doesNotContainPattern("\\.content\\b"));
 
         mockMvc.perform(get(reporterPath + downloadSuffix)
                         .with(user(reporter.getUsername()).roles("EMPLOYEE")))

@@ -338,18 +338,28 @@ public class TicketPageController {
         StringBuilder csv = new StringBuilder(
                 "id,title,status,priority,category,reporter,technician,created_at,updated_at,sla_due_at,overdue\n");
         for (Ticket ticket : page.getContent()) {
-            csv.append(ticket.getId()).append(',')
-                    .append(csvField(ticket.getTitle())).append(',')
-                    .append(ticket.getStatus()).append(',')
-                    .append(ticket.getPriority()).append(',')
-                    .append(ticket.getCategory()).append(',')
-                    .append(csvField(ticket.getReporter() != null ? ticket.getReporter().getFullName() : ""))
+            csv.append(ticket.getId())
+                    .append(',')
+                    .append(csvField(ticket.getTitle()))
+                    .append(',')
+                    .append(ticket.getStatus())
+                    .append(',')
+                    .append(ticket.getPriority())
+                    .append(',')
+                    .append(ticket.getCategory())
                     .append(',')
                     .append(csvField(
-                            ticket.getTechnician() != null ? ticket.getTechnician().getFullName() : ""))
+                            ticket.getReporter() != null ? ticket.getReporter().getFullName() : ""))
                     .append(',')
-                    .append(ticket.getCreatedAt()).append(',')
-                    .append(ticket.getUpdatedAt()).append(',')
+                    .append(csvField(
+                            ticket.getTechnician() != null
+                                    ? ticket.getTechnician().getFullName()
+                                    : ""))
+                    .append(',')
+                    .append(ticket.getCreatedAt())
+                    .append(',')
+                    .append(ticket.getUpdatedAt())
+                    .append(',')
                     .append(ticket.getSlaDueAt() == null ? "" : ticket.getSlaDueAt())
                     .append(',')
                     .append(ticket.isSlaOverdue())

@@ -228,8 +228,7 @@ class TicketWebSecurityIntegrationTest {
         long previousCount = assetRepository.count();
         String request = """
                 {"assetTag":"AST-NOCAT", "modelName":"New equipment"%s}
-                """
-                .formatted(categoryField);
+                """.formatted(categoryField);
 
         mockMvc.perform(post("/api/assets")
                         .header("Authorization", "Bearer " + jwtUtil.generateToken("charlie"))
@@ -245,11 +244,9 @@ class TicketWebSecurityIntegrationTest {
     @ValueSource(strings = {"", ", \"category\":\"   \""})
     void apiRejectsMissingOrBlankAssetCategoryOnUpdate(String categoryField) throws Exception {
         Long previousVersion = laptopAsset.getVersion();
-        String request =
-                """
+        String request = """
                 {"assetTag":"AST-TEST-01", "modelName":"Different equipment", "version":%d%s}
-                """
-                        .formatted(previousVersion, categoryField);
+                """.formatted(previousVersion, categoryField);
 
         mockMvc.perform(put("/api/assets/" + laptopAsset.getId())
                         .header("Authorization", "Bearer " + jwtUtil.generateToken("charlie"))
