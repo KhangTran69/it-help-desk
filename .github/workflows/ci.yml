@@ -29,6 +29,13 @@ jobs:
         uses: browser-actions/setup-chrome@v1
         with:
           chrome-version: stable
+      - name: Cache OWASP dependency-check NVD data
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: dependency-check-data-${{ runner.os }}
+          restore-keys: |
+            dependency-check-data-
       - name: Verify tests and package
         run: mvn --batch-mode --no-transfer-progress verify -Dbrowser.tests=true
       - name: Upload test reports on failure
