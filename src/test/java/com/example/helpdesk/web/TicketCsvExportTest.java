@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-import com.example.helpdesk.model.Role;
-import com.example.helpdesk.model.User;
 import com.example.helpdesk.model.Category;
 import com.example.helpdesk.model.Priority;
+import com.example.helpdesk.model.Role;
 import com.example.helpdesk.model.Ticket;
+import com.example.helpdesk.model.User;
 import com.example.helpdesk.repo.TicketRepository;
 import com.example.helpdesk.repo.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,8 +60,8 @@ class TicketCsvExportTest {
 
     @Test
     void technicianExportsTheQueueAsCsvWithEscapedFields() throws Exception {
-        var response = mockMvc
-                .perform(get("/tickets/export").with(user("csv-technician").roles("TECHNICIAN")))
+        var response = mockMvc.perform(
+                        get("/tickets/export").with(user("csv-technician").roles("TECHNICIAN")))
                 .andReturn()
                 .getResponse();
         assertEquals(200, response.getStatus());
@@ -78,8 +78,8 @@ class TicketCsvExportTest {
 
     @Test
     void employeesCannotExportTheTechnicianQueue() throws Exception {
-        int status = mockMvc
-                .perform(get("/tickets/export").with(user("csv-employee").roles("EMPLOYEE")))
+        int status = mockMvc.perform(
+                        get("/tickets/export").with(user("csv-employee").roles("EMPLOYEE")))
                 .andReturn()
                 .getResponse()
                 .getStatus();

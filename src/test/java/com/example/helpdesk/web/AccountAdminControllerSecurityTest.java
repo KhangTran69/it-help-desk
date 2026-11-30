@@ -110,11 +110,14 @@ class AccountAdminControllerSecurityTest {
                         .param("enabled", "false"))
                 .andExpect(status().isForbidden());
 
-        assertTrue(userRepository.findById(secondTechnician.getId()).orElseThrow().isEnabled());
+        assertTrue(
+                userRepository.findById(secondTechnician.getId()).orElseThrow().isEnabled());
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "TECHNICIAN"})
+    @WithMockUser(
+            username = "admin",
+            roles = {"ADMIN", "TECHNICIAN"})
     void adminCanDisableAnotherTechnicianButNotTheLastActiveOne() throws Exception {
         User secondTechnician = userRepository.save(
                 new User("tech2", passwordEncoder.encode("password123"), "Second Tech", Role.TECHNICIAN));
@@ -123,7 +126,8 @@ class AccountAdminControllerSecurityTest {
                         .with(csrf())
                         .param("enabled", "false"))
                 .andExpect(status().is3xxRedirection());
-        assertFalse(userRepository.findById(secondTechnician.getId()).orElseThrow().isEnabled());
+        assertFalse(
+                userRepository.findById(secondTechnician.getId()).orElseThrow().isEnabled());
 
         // technician is now the only active technician left; disabling them is blocked.
         mockMvc.perform(post("/users/{id}/enabled", technician.getId())
@@ -136,27 +140,28 @@ class AccountAdminControllerSecurityTest {
     @Test
     @WithMockUser(username = "technician", roles = "TECHNICIAN")
     void roleChangesRequireAnAdministrator() throws Exception {
-        mockMvc.perform(post("/users/{id}/role", employee.getId())
-                        .with(csrf())
-                        .param("role", "TECHNICIAN"))
+        mockMvc.perform(post("/users/{id}/role", employee.getId()).with(csrf()).param("role", "TECHNICIAN"))
                 .andExpect(status().isForbidden());
-        assertEquals(Role.EMPLOYEE, userRepository.findById(employee.getId()).orElseThrow().getRole());
+        assertEquals(
+                Role.EMPLOYEE,
+                userRepository.findById(employee.getId()).orElseThrow().getRole());
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "TECHNICIAN"})
+    @WithMockUser(
+            username = "admin",
+            roles = {"ADMIN", "TECHNICIAN"})
     void adminCanPromoteAnEmployeeButNotThemselves() throws Exception {
-        mockMvc.perform(post("/users/{id}/role", employee.getId())
-                        .with(csrf())
-                        .param("role", "TECHNICIAN"))
+        mockMvc.perform(post("/users/{id}/role", employee.getId()).with(csrf()).param("role", "TECHNICIAN"))
                 .andExpect(status().is3xxRedirection());
-        assertEquals(Role.TECHNICIAN, userRepository.findById(employee.getId()).orElseThrow().getRole());
+        assertEquals(
+                Role.TECHNICIAN,
+                userRepository.findById(employee.getId()).orElseThrow().getRole());
 
         User admin = userRepository.findByUsername("admin").orElseThrow();
-        mockMvc.perform(post("/users/{id}/role", admin.getId())
-                        .with(csrf())
-                        .param("role", "EMPLOYEE"))
+        mockMvc.perform(post("/users/{id}/role", admin.getId()).with(csrf()).param("role", "EMPLOYEE"))
                 .andExpect(status().isForbidden());
-        assertEquals(Role.ADMIN, userRepository.findById(admin.getId()).orElseThrow().getRole());
+        assertEquals(
+                Role.ADMIN, userRepository.findById(admin.getId()).orElseThrow().getRole());
     }
 }

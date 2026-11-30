@@ -29,8 +29,9 @@ public class NotificationPageController {
             @RequestParam(defaultValue = "20") int size,
             Model model) {
         model.addAttribute(
-                "isTechnician", authentication.getAuthorities().stream().anyMatch(authority -> "ROLE_TECHNICIAN"
-                        .equals(authority.getAuthority())));
+                "isTechnician",
+                authentication.getAuthorities().stream()
+                        .anyMatch(authority -> "ROLE_TECHNICIAN".equals(authority.getAuthority())));
         Pageable pageable = PageRequest.of(
                 Math.max(page, 0), Math.max(1, Math.min(size, 50)), Sort.by(Sort.Direction.DESC, "createdAt"));
         model.addAttribute(

@@ -8,8 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TicketAttachmentRepository extends JpaRepository<TicketAttachment, Long> {
-    @Query(
-            """
+    @Query("""
             select new com.example.helpdesk.model.TicketAttachmentMetadata(
                 attachment.id, attachment.ticket.id, attachment.filename, attachment.contentType, attachment.sizeBytes,
                 uploader.username, uploader.fullName, attachment.uploadedAt)

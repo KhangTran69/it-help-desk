@@ -53,9 +53,7 @@ class BackupMysqlScriptTest {
     private Path installFakeDocker() throws IOException {
         Path fakeBin = Files.createDirectory(tempDir.resolve("bin"));
         Path docker = fakeBin.resolve("docker");
-        Files.writeString(
-                docker,
-                """
+        Files.writeString(docker, """
                 #!/usr/bin/env bash
                 if [[ "$FAKE_DOCKER_EXIT" != "0" ]]; then
                   printf 'fake dump failure\\n' >&2

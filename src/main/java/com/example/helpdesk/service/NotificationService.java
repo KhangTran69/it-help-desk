@@ -36,12 +36,13 @@ public class NotificationService {
         Ticket ticket = event.getTicket();
         User actor = event.getActor();
         switch (event.getAction()) {
-            case "STATUS_CHANGED" -> notify(
-                    ticket,
-                    ticket.getReporter(),
-                    actor,
-                    "Ticket #" + ticket.getId() + " status changed",
-                    ticket.getTitle() + " is now " + event.getNewValue() + ". " + safeDetails(event.getDetails()));
+            case "STATUS_CHANGED" ->
+                notify(
+                        ticket,
+                        ticket.getReporter(),
+                        actor,
+                        "Ticket #" + ticket.getId() + " status changed",
+                        ticket.getTitle() + " is now " + event.getNewValue() + ". " + safeDetails(event.getDetails()));
             case "ASSIGNED" -> {
                 notify(
                         ticket,
