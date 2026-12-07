@@ -99,6 +99,9 @@ class MySqlRedisContainersTest {
         assertTrue(Boolean.TRUE.equals(redis.hasKey("ticketCounts::OPEN")));
         ticketService.updateStatus(
                 ticket.getId(), TicketStatus.IN_PROGRESS, null, technician.getUsername(), ticket.getVersion());
+        assertEquals(openBefore, tickets.countByStatus(TicketStatus.OPEN), "database should reflect the status update");
+        assertFalse(
+                Boolean.TRUE.equals(redis.hasKey("ticketCounts::OPEN")), "status update should evict the cached count");
         assertEquals(openBefore, ticketService.count(TicketStatus.OPEN));
         assertEquals(inProgressBefore + 1, ticketService.count(TicketStatus.IN_PROGRESS));
     }
