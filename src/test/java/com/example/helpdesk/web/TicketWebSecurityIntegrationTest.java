@@ -14,16 +14,20 @@ import com.example.helpdesk.model.*;
 import com.example.helpdesk.repo.AssetRepository;
 import com.example.helpdesk.repo.TicketCommentRepository;
 import com.example.helpdesk.repo.TicketHistoryRepository;
+import com.example.helpdesk.repo.TicketNotificationRepository;
 import com.example.helpdesk.repo.TicketRepository;
 import com.example.helpdesk.repo.UserRepository;
 import com.example.helpdesk.security.JwtUtil;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders;
@@ -33,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(MockMvcSecurityTestConfiguration.class)
 @ActiveProfiles("test")
 @Transactional
 class TicketWebSecurityIntegrationTest {
@@ -56,6 +61,15 @@ class TicketWebSecurityIntegrationTest {
     private TicketCommentRepository commentRepository;
 
     @Autowired
+    private TicketNotificationRepository notificationRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
     private PasswordEncoder encoder;
 
     @Autowired
@@ -71,11 +85,7 @@ class TicketWebSecurityIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        historyRepository.deleteAll();
-        commentRepository.deleteAll();
-        ticketRepository.deleteAll();
-        assetRepository.deleteAll();
-        userRepository.deleteAll();
+        clearTestData();
 
         employeeAlice =
                 userRepository.save(new User("alice", encoder.encode("alice123"), "Alice Adams", Role.EMPLOYEE));
@@ -117,6 +127,15 @@ class TicketWebSecurityIntegrationTest {
         laptopAsset.setCategory("Laptop");
         laptopAsset.setStatus(AssetStatus.AVAILABLE);
         laptopAsset = assetRepository.save(laptopAsset);
+    }
+
+    private void clearTestData() {
+        notificationRepository.deleteAllInBatch();
+        historyRepository.deleteAll();
+        commentRepository.deleteAll();
+        ticketRepository.deleteAll();
+        assetRepository.deleteAll();
+        userRepository.deleteAll();
     }
 
     @Test
@@ -326,7 +345,8 @@ class TicketWebSecurityIntegrationTest {
                         .header("Authorization", employeeToken)
                         .contentType("application/json")
                         .content("{\"content\":\"Public status update request\"}"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.internalNote").value(false));
 
         mockMvc.perform(post("/api/tickets/" + aliceOpenTicket.getId() + "/comments")
                         .header("Authorization", technicianToken)
@@ -430,19 +450,15 @@ class TicketWebSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
 
-        mockMvc.perform(get("/tickets"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(get("/tickets")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
 
-        mockMvc.perform(get("/assets"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(get("/assets")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
 
-        mockMvc.perform(get("/")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(get("/")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
 
         mockMvc.perform(post("/tickets/new").with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"))
+                .andExpect(redirectedUrl("/login"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.request()
                         .sessionAttributeDoesNotExist("SPRING_SECURITY_SAVED_REQUEST"));
     }
@@ -888,5 +904,21 @@ class TicketWebSecurityIntegrationTest {
         mockMvc.perform(get("/assets").param("status", "AVAILABLE").param("category", "Laptop"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Asset inventory")));
+    }
+
+    @Test
+    void setUpDeletesNotificationsBeforeTicketRows() {
+        jdbcTemplate.update(
+                "INSERT INTO ticket_notifications (ticket_id, recipient_id, title, message, is_read, created_at) "
+                        + "VALUES (?, ?, ?, ?, false, CURRENT_TIMESTAMP)",
+                aliceOpenTicket.getId(),
+                employeeBob.getId(),
+                "Assignment",
+                "Ticket assigned");
+        entityManager.clear();
+
+        clearTestData();
+
+        assertEquals(0, notificationRepository.count());
     }
 }

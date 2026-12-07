@@ -275,7 +275,29 @@ public class TicketApiController {
                 comment.getCreatedAt().atOffset(ZoneOffset.UTC));
     }
 
-    public record CommentRequest(@NotBlank @Size(max = 5000) String content, boolean internalNote) {}
+    public static class CommentRequest {
+        @NotBlank
+        @Size(max = 5000)
+        private String content;
+
+        private boolean internalNote;
+
+        public String content() {
+            return content;
+        }
+
+        public boolean internalNote() {
+            return internalNote;
+        }
+
+        public void setContent(String content) {
+            this.content = content;
+        }
+
+        public void setInternalNote(boolean internalNote) {
+            this.internalNote = internalNote;
+        }
+    }
 
     @GetMapping("/my")
     @Operation(summary = "Get current user's tickets")
