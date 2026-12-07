@@ -45,7 +45,14 @@ class TicketServiceTest {
     @BeforeEach
     void setUp() {
         service = new TicketService(
-                tickets, users, history, null, null, null, new SlaPolicy(Clock.systemUTC(), 1209600, 259200, 86400));
+                tickets,
+                users,
+                history,
+                null,
+                null,
+                null,
+                new SlaPolicy(Clock.systemUTC(), 1209600, 259200, 86400),
+                new TicketCacheInvalidator(new org.springframework.cache.support.NoOpCacheManager()));
 
         employeeAlice = new User("alice", "pass", "Alice Adams", Role.EMPLOYEE);
         employeeAlice.setId(101L);
@@ -182,7 +189,8 @@ class TicketServiceTest {
                 null,
                 publisher,
                 null,
-                new SlaPolicy(Clock.systemUTC(), 1209600, 259200, 86400));
+                new SlaPolicy(Clock.systemUTC(), 1209600, 259200, 86400),
+                new TicketCacheInvalidator(new org.springframework.cache.support.NoOpCacheManager()));
 
         when(users.findByUsername("charlie")).thenReturn(Optional.of(technicianCharlie));
         when(tickets.findById(9L)).thenReturn(Optional.of(ticket));

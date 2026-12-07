@@ -49,7 +49,8 @@ class TicketCommentEditTest {
                 comments,
                 null,
                 null,
-                new SlaPolicy(Clock.systemUTC(), 1209600, 259200, 86400));
+                new SlaPolicy(Clock.systemUTC(), 1209600, 259200, 86400),
+                new TicketCacheInvalidator(new org.springframework.cache.support.NoOpCacheManager()));
     }
 
     private User author() {

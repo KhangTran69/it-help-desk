@@ -52,6 +52,7 @@ public class TicketService {
     private final ApplicationEventPublisher eventPublisher;
     private final BusinessMetrics businessMetrics;
     private final SlaPolicy slaPolicy;
+    private final TicketCacheInvalidator cacheInvalidator;
 
     @Autowired
     public TicketService(
@@ -61,7 +62,8 @@ public class TicketService {
             TicketCommentRepository comments,
             ApplicationEventPublisher eventPublisher,
             BusinessMetrics businessMetrics,
-            SlaPolicy slaPolicy) {
+            SlaPolicy slaPolicy,
+            TicketCacheInvalidator cacheInvalidator) {
         this.tickets = tickets;
         this.users = users;
         this.history = history;
@@ -69,6 +71,7 @@ public class TicketService {
         this.eventPublisher = eventPublisher;
         this.businessMetrics = businessMetrics;
         this.slaPolicy = slaPolicy;
+        this.cacheInvalidator = cacheInvalidator;
     }
 
     public Set<TicketStatus> allowedNextStatuses(TicketStatus current) {
@@ -131,6 +134,7 @@ public class TicketService {
         Ticket saved = tickets.save(ticket);
         recordHistory(saved, reporter, "CREATED", "Ticket submitted");
         if (businessMetrics != null) businessMetrics.incrementTicketCreated();
+        cacheInvalidator.invalidateAfterCommit();
         return saved;
     }
 
@@ -275,7 +279,9 @@ public class TicketService {
             ticket.setResolutionNotes(form.getResolutionNotes().trim());
         }
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
-        return tickets.save(ticket);
+        Ticket saved = tickets.save(ticket);
+        cacheInvalidator.invalidateAfterCommit();
+        return saved;
     }
 
     private void validateRequired(TicketEditForm form) {
@@ -302,6 +308,7 @@ public class TicketService {
         updateStatusValue(ticket, actor, status, notes);
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         tickets.save(ticket);
+        cacheInvalidator.invalidateAfterCommit();
     }
 
     @Transactional
@@ -312,6 +319,7 @@ public class TicketService {
         assignTo(ticket, actor, technicianId);
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         tickets.save(ticket);
+        cacheInvalidator.invalidateAfterCommit();
     }
 
     private void assertExpectedVersion(Ticket ticket, Long expectedVersion) {

@@ -1,26 +1,24 @@
-package com.example.helpdesk.events;
+package com.example.helpdesk.service;
 
 import java.util.List;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
-public class TicketCacheInvalidationListener {
+public class TicketCacheInvalidator {
 
     private static final List<String> CACHE_NAMES = List.of("ticketCounts", "dashboardCounters");
 
     private final CacheManager cacheManager;
 
-    public TicketCacheInvalidationListener(CacheManager cacheManager) {
+    public TicketCacheInvalidator(CacheManager cacheManager) {
         this.cacheManager = cacheManager;
     }
 
-    @EventListener
-    public void invalidateTicketCounters(TicketEvent event) {
+    public void invalidateAfterCommit() {
         if (TransactionSynchronizationManager.isActualTransactionActive()
                 && TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
