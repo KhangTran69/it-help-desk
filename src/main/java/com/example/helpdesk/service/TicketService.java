@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -119,9 +118,6 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public Ticket create(Ticket ticket, String username) {
         if (ticket.getPriority() == null) ticket.setPriority(Priority.MEDIUM);
         validateRequired(ticket);
@@ -206,18 +202,12 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public TicketComment addEmployeeComment(Long id, String username, String content) {
         Ticket ticket = getMyTicket(id, username);
         return addComment(ticket, findUser(username), content, false);
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public TicketComment addTechnicianComment(Long id, String username, String content, boolean internalNote) {
         Ticket ticket = get(id);
         return addComment(ticket, findTechnician(username), content, internalNote);
@@ -254,9 +244,6 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public Ticket updateTicket(Long id, TicketEditForm form, String username) {
         validateRequired(form);
         User actor = findTechnician(username);
@@ -304,9 +291,6 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public void updateStatus(Long id, TicketStatus status, String notes, String username, Long expectedVersion) {
         if (status == null) throw new IllegalArgumentException("Status is required");
         if (requiresResolutionNotes(status) && (notes == null || notes.isBlank())) {
@@ -321,9 +305,6 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public void assign(Long id, Long technicianId, String username, Long expectedVersion) {
         User actor = findTechnician(username);
         Ticket ticket = get(id);
