@@ -3,9 +3,10 @@ package com.example.helpdesk.events;
 import java.util.List;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class TicketCacheInvalidationListener {
@@ -18,8 +19,22 @@ public class TicketCacheInvalidationListener {
         this.cacheManager = cacheManager;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @EventListener
     public void invalidateTicketCounters(TicketEvent event) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()
+                && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    clearCounters();
+                }
+            });
+            return;
+        }
+        clearCounters();
+    }
+
+    private void clearCounters() {
         for (String cacheName : CACHE_NAMES) {
             Cache cache = cacheManager.getCache(cacheName);
             if (cache != null) cache.clear();
