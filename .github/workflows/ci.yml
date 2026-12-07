@@ -20,13 +20,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
       - name: Set up Chrome for the browser workflow test
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
         with:
           chrome-version: stable
       - name: Cache OWASP dependency-check NVD data
