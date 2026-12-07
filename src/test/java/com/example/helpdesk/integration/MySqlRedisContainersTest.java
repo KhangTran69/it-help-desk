@@ -5,12 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.example.helpdesk.model.*;
 import com.example.helpdesk.repo.TicketRepository;
 import com.example.helpdesk.repo.UserRepository;
-import com.example.helpdesk.service.TicketCacheInvalidator;
 import com.example.helpdesk.service.TicketService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.cache.CacheManager;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -62,12 +60,6 @@ class MySqlRedisContainersTest {
     @Autowired
     StringRedisTemplate redis;
 
-    @Autowired
-    CacheManager cacheManager;
-
-    @Autowired
-    TicketCacheInvalidator cacheInvalidator;
-
     @Test
     void migrationsAndRedisDashboardCacheWorkWithRealServices() {
         assertEquals(
@@ -89,6 +81,8 @@ class MySqlRedisContainersTest {
         redis.delete(java.util.List.of("ticketCounts::OPEN", "ticketCounts::IN_PROGRESS"));
         long openBefore = tickets.countByStatus(TicketStatus.OPEN);
         long inProgressBefore = tickets.countByStatus(TicketStatus.IN_PROGRESS);
+        ticketService.count(TicketStatus.IN_PROGRESS);
+        ticketService.countOverdue();
 
         String suffix = Long.toString(System.nanoTime());
         User employee = users.save(new User("container-emp-" + suffix, "hash", "Container Employee", Role.EMPLOYEE));
@@ -105,28 +99,19 @@ class MySqlRedisContainersTest {
 
         assertEquals(openBefore + 1, ticketService.count(TicketStatus.OPEN));
         assertTrue(Boolean.TRUE.equals(redis.hasKey("ticketCounts::OPEN")));
+        assertTrue(Boolean.TRUE.equals(redis.hasKey("ticketCounts::IN_PROGRESS")));
+        assertTrue(Boolean.TRUE.equals(redis.hasKey("dashboardCounters::overdue")));
         ticketService.updateStatus(
                 ticket.getId(), TicketStatus.IN_PROGRESS, null, technician.getUsername(), ticket.getVersion());
         assertEquals(openBefore, tickets.countByStatus(TicketStatus.OPEN), "database should reflect the status update");
-        boolean keyRemainedAfterUpdate = Boolean.TRUE.equals(redis.hasKey("ticketCounts::OPEN"));
-        cacheInvalidator.invalidateAfterCommit();
-        boolean keyRemainedAfterManualInvalidation = Boolean.TRUE.equals(redis.hasKey("ticketCounts::OPEN"));
-        var ticketCountCache = cacheManager.getCache("ticketCounts");
-        if (ticketCountCache != null) ticketCountCache.evict("OPEN");
-        boolean keyRemainedAfterManualEviction = Boolean.TRUE.equals(redis.hasKey("ticketCounts::OPEN"));
-        if (ticketCountCache != null) ticketCountCache.clear();
-        boolean keyRemainedAfterManualClear = Boolean.TRUE.equals(redis.hasKey("ticketCounts::OPEN"));
-        System.out.printf(
-                "Cache diagnostic: manager=%s cache=%s afterUpdate=%s afterInvalidator=%s afterEvict=%s afterClear=%s%n",
-                cacheManager.getClass().getName(),
-                ticketCountCache == null
-                        ? "null"
-                        : ticketCountCache.getNativeCache().getClass().getName(),
-                keyRemainedAfterUpdate,
-                keyRemainedAfterManualInvalidation,
-                keyRemainedAfterManualEviction,
-                keyRemainedAfterManualClear);
-        assertFalse(keyRemainedAfterUpdate, "status update should evict the cached count");
+        assertFalse(
+                Boolean.TRUE.equals(redis.hasKey("ticketCounts::OPEN")), "status update should evict the old count");
+        assertFalse(
+                Boolean.TRUE.equals(redis.hasKey("ticketCounts::IN_PROGRESS")),
+                "status update should evict the new count");
+        assertFalse(
+                Boolean.TRUE.equals(redis.hasKey("dashboardCounters::overdue")),
+                "status update should evict the overdue count");
         assertEquals(openBefore, ticketService.count(TicketStatus.OPEN));
         assertEquals(inProgressBefore + 1, ticketService.count(TicketStatus.IN_PROGRESS));
     }

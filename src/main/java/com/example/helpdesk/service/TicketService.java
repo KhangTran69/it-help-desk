@@ -134,7 +134,7 @@ public class TicketService {
         Ticket saved = tickets.save(ticket);
         recordHistory(saved, reporter, "CREATED", "Ticket submitted");
         if (businessMetrics != null) businessMetrics.incrementTicketCreated();
-        cacheInvalidator.invalidateAfterCommit();
+        cacheInvalidator.ticketCreated(saved.getPriority());
         return saved;
     }
 
@@ -255,6 +255,9 @@ public class TicketService {
         if (form.getVersion() == null || !Objects.equals(form.getVersion(), ticket.getVersion())) {
             throw new TicketEditConflictException();
         }
+        TicketStatus oldStatus = ticket.getStatus();
+        Priority oldPriority = ticket.getPriority();
+        Long oldTechnicianId = technicianId(ticket);
 
         saveChange(ticket, actor, "title", ticket.getTitle(), form.getTitle());
         saveChange(ticket, actor, "description", ticket.getDescription(), form.getDescription());
@@ -280,7 +283,8 @@ public class TicketService {
         }
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         Ticket saved = tickets.save(ticket);
-        cacheInvalidator.invalidateAfterCommit();
+        cacheInvalidator.ticketChanged(
+                oldStatus, saved.getStatus(), oldPriority, saved.getPriority(), oldTechnicianId, technicianId(saved));
         return saved;
     }
 
@@ -305,10 +309,12 @@ public class TicketService {
         User actor = findTechnician(username);
         Ticket ticket = get(id);
         assertExpectedVersion(ticket, expectedVersion);
+        TicketStatus oldStatus = ticket.getStatus();
         updateStatusValue(ticket, actor, status, notes);
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         tickets.save(ticket);
-        cacheInvalidator.invalidateAfterCommit();
+        cacheInvalidator.ticketChanged(
+                oldStatus, ticket.getStatus(), ticket.getPriority(), ticket.getPriority(), null, null);
     }
 
     @Transactional
@@ -316,10 +322,21 @@ public class TicketService {
         User actor = findTechnician(username);
         Ticket ticket = get(id);
         assertExpectedVersion(ticket, expectedVersion);
+        Long oldTechnicianId = technicianId(ticket);
         assignTo(ticket, actor, technicianId);
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         tickets.save(ticket);
-        cacheInvalidator.invalidateAfterCommit();
+        cacheInvalidator.ticketChanged(
+                ticket.getStatus(),
+                ticket.getStatus(),
+                ticket.getPriority(),
+                ticket.getPriority(),
+                oldTechnicianId,
+                technicianId(ticket));
+    }
+
+    private Long technicianId(Ticket ticket) {
+        return ticket.getTechnician() == null ? null : ticket.getTechnician().getId();
     }
 
     private void assertExpectedVersion(Ticket ticket, Long expectedVersion) {
