@@ -66,7 +66,7 @@ This removes only the scratch H2 demo database for this worktree. Do not use `do
 - All inline JavaScript lives in external files; the Content-Security-Policy serves `script-src 'self'` with no inline-script allowances.
 - Browser pages use session authentication with CSRF protection. REST endpoints run in a separate stateless security chain and accept JWT bearer tokens only; a browser session cookie cannot authenticate API requests.
 - REST ticket comments honor ownership and technician visibility. Ticket update, assignment, and status requests require the current version and reject stale edits with HTTP 409. REST timestamps use explicit UTC offsets; browser dates are labeled PHT.
-- OpenAPI/Swagger documentation and Spring Boot Actuator health and metrics endpoints.
+- OpenAPI documentation and Spring Boot Actuator health and metrics endpoints.
 - Optional Prometheus and Grafana monitoring with request/error charts and alert rules.
 
 ## Architecture
@@ -100,8 +100,7 @@ CSRF remains enabled for browser forms. The API accepts bearer tokens from POST 
 
 ## REST API and Monitoring
 
-- Swagger UI: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
-- OpenAPI JSON: /v3/api-docs
+- OpenAPI JSON: [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs). The bundled Swagger UI is omitted because the published bundle includes a vulnerable dependency.
 - Login: POST /api/auth/login with a username and password JSON body; the response includes a short-lived access token and a 7-day refresh token
 - Refresh: POST /api/auth/refresh with `{"refreshToken": "..."}` returns a fresh token pair (rotated)
 - Ticket endpoints: /api/tickets
