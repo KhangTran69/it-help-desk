@@ -37,7 +37,15 @@ jobs:
           restore-keys: |
             dependency-check-data-
       - name: Verify tests and package
-        run: mvn --batch-mode --no-transfer-progress verify -Dbrowser.tests=true
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        shell: bash
+        run: |
+          nvd_options=()
+          if [[ -n "${NVD_API_KEY:-}" ]]; then
+            nvd_options+=(-DnvdApiKeyEnvironmentVariable=NVD_API_KEY)
+          fi
+          mvn --batch-mode --no-transfer-progress verify -Dbrowser.tests=true "${nvd_options[@]}"
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v7
