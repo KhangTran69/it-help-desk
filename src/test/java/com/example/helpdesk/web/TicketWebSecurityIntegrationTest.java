@@ -83,6 +83,15 @@ class TicketWebSecurityIntegrationTest {
     private Ticket aliceInProgressTicket;
     private Asset laptopAsset;
 
+    @Test
+    void servesOpenApiSpecificationWithoutBundledSwaggerUi() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").isString())
+                .andExpect(jsonPath("$.paths").isMap());
+        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isNotFound());
+    }
+
     @BeforeEach
     void setUp() {
         clearTestData();
