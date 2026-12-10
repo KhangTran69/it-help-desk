@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -53,6 +52,7 @@ public class TicketService {
     private final ApplicationEventPublisher eventPublisher;
     private final BusinessMetrics businessMetrics;
     private final SlaPolicy slaPolicy;
+    private final TicketCacheInvalidator cacheInvalidator;
 
     @Autowired
     public TicketService(
@@ -62,7 +62,8 @@ public class TicketService {
             TicketCommentRepository comments,
             ApplicationEventPublisher eventPublisher,
             BusinessMetrics businessMetrics,
-            SlaPolicy slaPolicy) {
+            SlaPolicy slaPolicy,
+            TicketCacheInvalidator cacheInvalidator) {
         this.tickets = tickets;
         this.users = users;
         this.history = history;
@@ -70,6 +71,7 @@ public class TicketService {
         this.eventPublisher = eventPublisher;
         this.businessMetrics = businessMetrics;
         this.slaPolicy = slaPolicy;
+        this.cacheInvalidator = cacheInvalidator;
     }
 
     public Set<TicketStatus> allowedNextStatuses(TicketStatus current) {
@@ -119,9 +121,6 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public Ticket create(Ticket ticket, String username) {
         if (ticket.getPriority() == null) ticket.setPriority(Priority.MEDIUM);
         validateRequired(ticket);
@@ -135,6 +134,7 @@ public class TicketService {
         Ticket saved = tickets.save(ticket);
         recordHistory(saved, reporter, "CREATED", "Ticket submitted");
         if (businessMetrics != null) businessMetrics.incrementTicketCreated();
+        cacheInvalidator.ticketCreated(saved.getPriority());
         return saved;
     }
 
@@ -206,18 +206,12 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public TicketComment addEmployeeComment(Long id, String username, String content) {
         Ticket ticket = getMyTicket(id, username);
         return addComment(ticket, findUser(username), content, false);
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public TicketComment addTechnicianComment(Long id, String username, String content, boolean internalNote) {
         Ticket ticket = get(id);
         return addComment(ticket, findTechnician(username), content, internalNote);
@@ -254,9 +248,6 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public Ticket updateTicket(Long id, TicketEditForm form, String username) {
         validateRequired(form);
         User actor = findTechnician(username);
@@ -264,6 +255,9 @@ public class TicketService {
         if (form.getVersion() == null || !Objects.equals(form.getVersion(), ticket.getVersion())) {
             throw new TicketEditConflictException();
         }
+        TicketStatus oldStatus = ticket.getStatus();
+        Priority oldPriority = ticket.getPriority();
+        Long oldTechnicianId = technicianId(ticket);
 
         saveChange(ticket, actor, "title", ticket.getTitle(), form.getTitle());
         saveChange(ticket, actor, "description", ticket.getDescription(), form.getDescription());
@@ -288,7 +282,10 @@ public class TicketService {
             ticket.setResolutionNotes(form.getResolutionNotes().trim());
         }
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
-        return tickets.save(ticket);
+        Ticket saved = tickets.save(ticket);
+        cacheInvalidator.ticketChanged(
+                oldStatus, saved.getStatus(), oldPriority, saved.getPriority(), oldTechnicianId, technicianId(saved));
+        return saved;
     }
 
     private void validateRequired(TicketEditForm form) {
@@ -304,9 +301,6 @@ public class TicketService {
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public void updateStatus(Long id, TicketStatus status, String notes, String username, Long expectedVersion) {
         if (status == null) throw new IllegalArgumentException("Status is required");
         if (requiresResolutionNotes(status) && (notes == null || notes.isBlank())) {
@@ -315,22 +309,34 @@ public class TicketService {
         User actor = findTechnician(username);
         Ticket ticket = get(id);
         assertExpectedVersion(ticket, expectedVersion);
+        TicketStatus oldStatus = ticket.getStatus();
         updateStatusValue(ticket, actor, status, notes);
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         tickets.save(ticket);
+        cacheInvalidator.ticketChanged(
+                oldStatus, ticket.getStatus(), ticket.getPriority(), ticket.getPriority(), null, null);
     }
 
     @Transactional
-    @CacheEvict(
-            cacheNames = {"ticketCounts", "dashboardCounters"},
-            allEntries = true)
     public void assign(Long id, Long technicianId, String username, Long expectedVersion) {
         User actor = findTechnician(username);
         Ticket ticket = get(id);
         assertExpectedVersion(ticket, expectedVersion);
+        Long oldTechnicianId = technicianId(ticket);
         assignTo(ticket, actor, technicianId);
         ticket.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         tickets.save(ticket);
+        cacheInvalidator.ticketChanged(
+                ticket.getStatus(),
+                ticket.getStatus(),
+                ticket.getPriority(),
+                ticket.getPriority(),
+                oldTechnicianId,
+                technicianId(ticket));
+    }
+
+    private Long technicianId(Ticket ticket) {
+        return ticket.getTechnician() == null ? null : ticket.getTechnician().getId();
     }
 
     private void assertExpectedVersion(Ticket ticket, Long expectedVersion) {
